@@ -26,7 +26,7 @@ Credentials and Cloud Storage in `project_id`, and Cloud Logging in every projec
 
 ## Step 1: install Terraform (1.11 or later)
 
-- **macOS:** `brew install terraform`
+- **macOS:** `brew install hashicorp/tap/terraform`
 - **Windows** (PowerShell): `winget install --id Hashicorp.Terraform -e`, then reopen PowerShell
 - **Linux:** follow <https://developer.hashicorp.com/terraform/install>
 - **Cloud Shell:** it is signed in to Google Cloud already but has no Terraform. Install it in your home folder:
@@ -74,7 +74,8 @@ output "service_account_email" {
 ```
 
 Terraform records what it created in a state file, `terraform.tfstate`, in the same folder. It needs that file to
-change or remove the access later. To keep it in a bucket your team shares, add this block to `main.tf`:
+change or remove the access later. To keep it in a bucket your team shares, add this block to `main.tf`. Do this in Cloud
+Shell too, because Google deletes a Cloud Shell home folder after 120 days without use:
 
 ```hcl
 terraform {
@@ -105,12 +106,17 @@ gcloud organizations add-iam-policy-binding ORGANIZATION_ID \
   --role roles/iam.securityReviewer
 ```
 
+It is also needed if a project uses roles that your organization defines. Without it, Ray Security shows no access at all
+for that project.
+
 ## Update or remove
 
 When you add or remove a project, or Ray Security adds a collector, replace `main.tf` in the same folder with the new
-one from the setup screen, keep your `backend` block, and run `terraform apply` again. An identity that is no
-longer in `trusted_identities` loses its access, and so does one that was given Workload Identity User on the account by
-hand. Other roles given on the account by hand are not checked.
+one from the setup screen, keep your `backend` block, and run `terraform init -upgrade`, then `terraform apply`. Before you
+delete a project in Google Cloud, remove it from `main.tf` and apply.
+
+An identity that is no longer in `trusted_identities` loses its access, and so does one that was given Workload Identity
+User on the account by hand. Other roles given on the account by hand are not checked.
 
 To stop using Ray Security, run `terraform destroy` in the same folder. It removes the account and the
 roles the module granted. If you granted the optional role on the organization, remove it first with
@@ -123,7 +129,7 @@ roles the module granted. If you granted the optional role on the organization, 
 | `Unsupported Terraform Core version` | Terraform is older than 1.11 | Install 1.11 or later (step 1) |
 | `API has not been used in project ... or it is disabled` | An API was turned on moments ago | Wait a few minutes and run `terraform apply` again |
 | `One or more users named in the policy do not belong to a permitted customer` | Your organization limits which domains can be granted access | Allow Ray Security's organization in that policy. Ask Ray Security for its ID |
-| `Service account ray-security already exists` | The account is missing from the state file | `terraform import 'module.ray_security.module.reader_account.google_service_account.this' projects/PROJECT_ID/serviceAccounts/SERVICE_ACCOUNT_EMAIL`, then apply again |
+| `Service account ray-security already exists` | The account is missing from the state file, or another Ray Security integration uses it | If another integration uses it, list a different project first. Otherwise run `terraform import 'module.ray_security.module.reader_account.google_service_account.this' projects/PROJECT_ID/serviceAccounts/SERVICE_ACCOUNT_EMAIL`, then apply again |
 
 ## Inputs
 
