@@ -37,8 +37,23 @@ run "gcs_switched_off" {
   }
 }
 
+run "only_the_listed_identities_act_as_the_account" {
+  module {
+    source = "./modules/reader-account"
+  }
+
+  assert {
+    condition     = google_service_account_iam_binding.trust.role == "roles/iam.workloadIdentityUser" && toset(google_service_account_iam_binding.trust.members) == toset(var.trusted_identities)
+    error_message = "the trust must let the listed identities, and no other, get tokens and nothing more"
+  }
+}
+
 run "a_whole_pool_is_refused" {
   command = plan
+
+  module {
+    source = "./modules/reader-account"
+  }
 
   variables {
     trusted_identities = ["principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/ray.svc.id.goog/*"]

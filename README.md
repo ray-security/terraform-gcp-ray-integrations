@@ -1,8 +1,8 @@
 # Ray Security Google Cloud integration
 
 Creates the service account Ray Security uses to read your Google Cloud projects. The account is yours, it can only
-read, and it has no key. Only your own Ray Security collectors can act as it, with tokens that last one hour. You run
-the module with your own Google credentials; Ray Security never receives them.
+read, and it has no key. The module lets only your own Ray Security collectors act as it, with tokens that last one
+hour. You run the module with your own Google credentials; Ray Security never receives them.
 
 | Part | Where | What it gives |
 |---|---|---|
@@ -15,7 +15,7 @@ The roles granted on each project:
 |---|---|
 | `roles/storage.bucketViewer`, `roles/storage.objectViewer` | buckets and files |
 | `roles/iam.securityReviewer` | who has access, and the project's service accounts |
-| `roles/logging.privateLogViewer` | who opened or changed files |
+| `roles/logging.privateLogViewer` | who opened or changed files, once you [turn on Data Access audit logs](https://docs.cloud.google.com/logging/docs/audit/configure-data-access) for Cloud Storage; Google charges for storing them |
 | `roles/serviceusage.serviceUsageConsumer` | nothing more: it lets those logs be read on your project's own quota |
 
 The module also turns on the APIs these reads need: Cloud Identity, Cloud Resource Manager, IAM, IAM Service Account
@@ -108,10 +108,13 @@ gcloud organizations add-iam-policy-binding ORGANIZATION_ID \
 ## Update or remove
 
 When you add or remove a project, or Ray Security adds a collector, replace `main.tf` in the same folder with the new
-one from the setup screen, keep your `backend` block, and run `terraform apply` again. An identity that is not in
-`trusted_identities` loses its access, also when someone added it by hand.
+one from the setup screen, keep your `backend` block, and run `terraform apply` again. An identity that is no
+longer in `trusted_identities` loses its access, and so does one that was given Workload Identity User on the account by
+hand. Other roles given on the account by hand are not checked.
 
-To stop using Ray Security, run `terraform destroy` in the same folder. It removes the account and all its access.
+To stop using Ray Security, run `terraform destroy` in the same folder. It removes the account and the
+roles the module granted. If you granted the optional role on the organization, remove it first with
+`gcloud organizations remove-iam-policy-binding` and the same options.
 
 ## Troubleshooting
 
