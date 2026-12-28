@@ -59,7 +59,7 @@ provider "google" {
 }
 
 module "ray_security" {
-  source  = "ray-security/ray-integrations/google"
+  source  = "ray-security/ray-integrations/gcp"
   version = "~> 1.0"
 
   project_id         = "my-project-id"

@@ -7,7 +7,7 @@ provider "google" {
 }
 
 module "ray_security" {
-  # In your own main.tf: source = "ray-security/ray-integrations/google", version = "~> 1.0"
+  # In your own main.tf: source = "ray-security/ray-integrations/gcp", version = "~> 1.0"
   source = "../../"
 
   project_id  = "my-project-id"
