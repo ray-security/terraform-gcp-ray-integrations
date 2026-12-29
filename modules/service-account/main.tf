@@ -1,0 +1,22 @@
+resource "google_project_service" "this" {
+  for_each = toset(local.services)
+
+  project            = var.project_id
+  service            = each.value
+  disable_on_destroy = false
+}
+
+resource "google_service_account" "this" {
+  project      = var.project_id
+  account_id   = "ray-security"
+  display_name = "Ray Security"
+  description  = "Read-only access for Ray Security, managed by Terraform"
+
+  depends_on = [google_project_service.this]
+}
+
+resource "google_service_account_iam_binding" "trust" {
+  service_account_id = google_service_account.this.name
+  role               = "roles/iam.workloadIdentityUser"
+  members            = var.trusted_identities
+}
