@@ -21,7 +21,7 @@ The roles granted on each project:
 | `roles/serviceusage.serviceUsageConsumer` | nothing more: it lets those logs be read on your project's own quota |
 
 The module also turns on the APIs these reads need: Cloud Identity, Cloud Resource Manager, IAM, IAM Service Account
-Credentials and Cloud Storage in `project_id`, and Cloud Logging in every project in `project_ids`.
+Credentials, Organization Policy and Cloud Storage in `project_id`, and Cloud Logging in every project in `project_ids`.
 `terraform destroy` leaves them on, because other software in your projects may use them.
 
 ---

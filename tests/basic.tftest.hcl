@@ -88,7 +88,7 @@ run "the_account_project_gets_its_apis_and_keeps_them" {
 
   assert {
     condition = toset([for service in google_project_service.this : "${service.project} ${service.service}"]) == toset([
-      for api in ["cloudidentity", "cloudresourcemanager", "iam", "iamcredentials", "storage"] : "${var.project_id} ${api}.googleapis.com"
+      for api in ["cloudidentity", "cloudresourcemanager", "iam", "iamcredentials", "orgpolicy", "storage"] : "${var.project_id} ${api}.googleapis.com"
     ])
     error_message = "the project that holds the account needs the five APIs the account calls"
   }
