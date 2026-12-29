@@ -1,7 +1,9 @@
 locals {
   roles = [
     "roles/iam.securityReviewer",
+    "roles/iam.viewer",
     "roles/logging.privateLogViewer",
+    "roles/orgpolicy.policyViewer",
     "roles/serviceusage.serviceUsageConsumer",
     "roles/storage.bucketViewer",
     "roles/storage.objectViewer",

@@ -15,6 +15,8 @@ The roles granted on each project:
 |---|---|
 | `roles/storage.bucketViewer`, `roles/storage.objectViewer` | buckets and files |
 | `roles/iam.securityReviewer` | who has access, and the project's service accounts |
+| `roles/iam.viewer` | the deny policies that take access away |
+| `roles/orgpolicy.policyViewer` | whether your organization blocks public access to buckets |
 | `roles/logging.privateLogViewer` | who opened or changed files, once you [turn on Data Access audit logs](https://docs.cloud.google.com/logging/docs/audit/configure-data-access) for Cloud Storage; Google charges for storing them |
 | `roles/serviceusage.serviceUsageConsumer` | nothing more: it lets those logs be read on your project's own quota |
 
@@ -98,16 +100,25 @@ the connection. New access can take a few minutes to work.
 
 ## Optional: access granted above the projects
 
-Access granted on a folder or on the organization shows in Ray Security only after an Organization Administrator runs:
+Access granted on a folder or on the organization, and the deny policies and principal access boundaries set there, count
+in Ray Security only after an Organization Administrator runs:
 
 ```sh
-gcloud organizations add-iam-policy-binding ORGANIZATION_ID \
-  --member "serviceAccount:SERVICE_ACCOUNT_EMAIL" \
-  --role roles/iam.securityReviewer
+for role in roles/iam.securityReviewer roles/iam.viewer roles/resourcemanager.organizationViewer; do
+  gcloud organizations add-iam-policy-binding ORGANIZATION_ID \
+    --member "serviceAccount:SERVICE_ACCOUNT_EMAIL" \
+    --role "$role"
+done
 ```
 
-It is also needed if a project uses roles that your organization defines. Without it, Ray Security shows no access at all
-for that project.
+| Role on the organization | What Ray Security reads with it |
+|---|---|
+| `roles/iam.securityReviewer` | who has access through a folder or the organization, and the roles your organization defines |
+| `roles/iam.viewer` | the deny policies and principal access boundaries that take access away |
+| `roles/resourcemanager.organizationViewer` | your organization's main domain, to tell whom a boundary covers |
+
+Security Reviewer is also needed if a project uses roles that your organization defines. Without it, Ray Security shows no
+access at all for that project. Without the other two, Ray Security can show access that Google refuses.
 
 ## Update or remove
 
@@ -119,7 +130,7 @@ An identity that is no longer in `trusted_identities` loses its access, and so d
 User on the account by hand. Other roles given on the account by hand are not checked.
 
 To stop using Ray Security, run `terraform destroy` in the same folder. It removes the account and the
-roles the module granted. If you granted the optional role on the organization, remove it first with
+roles the module granted. If you granted the optional roles on the organization, remove them first with
 `gcloud organizations remove-iam-policy-binding` and the same options.
 
 ## Troubleshooting

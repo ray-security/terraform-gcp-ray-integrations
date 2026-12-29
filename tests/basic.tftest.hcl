@@ -17,13 +17,15 @@ run "only_the_account_gets_the_read_roles_on_the_listed_projects" {
     condition = toset([for grant in module.gcs_access[0].grants : join(" ", [grant.project, grant.role, grant.member])]) == toset([
       for pair in setproduct(var.project_ids, [
         "roles/iam.securityReviewer",
+        "roles/iam.viewer",
         "roles/logging.privateLogViewer",
+        "roles/orgpolicy.policyViewer",
         "roles/serviceusage.serviceUsageConsumer",
         "roles/storage.bucketViewer",
         "roles/storage.objectViewer",
       ]) : "${pair[0]} ${pair[1]} serviceAccount:ray-security@acme-data.example.com.iam.gserviceaccount.com"
     ])
-    error_message = "the account, and no one else, must get the five read roles on each listed project"
+    error_message = "the account, and no one else, must get the seven read roles on each listed project"
   }
 
   assert {
