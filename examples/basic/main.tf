@@ -5,7 +5,7 @@ provider "google" {
 }
 
 module "ray_security" {
-  source  = "ray-security/ray-integrations/gcp"
+  source  = "ray-security/ray-integrations/google"
   version = "~> 1.0"
 
   # The service account is created here

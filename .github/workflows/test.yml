@@ -35,7 +35,7 @@ jobs:
       - name: Validate
         run: |
           # The example names the published module, so point it at this commit
-          sed -i -e 's|"ray-security/ray-integrations/gcp"|"../../"|' -e '/^  version *= /d' examples/basic/main.tf
+          sed -i -E -e 's|"ray-security/ray-integrations/[a-z]+"|"../../"|' -e '/^  version += /d' examples/basic/main.tf
           grep -q 'source *= "../../"' examples/basic/main.tf
           for dir in . examples/basic; do
             terraform -chdir="$dir" init -backend=false -input=false
