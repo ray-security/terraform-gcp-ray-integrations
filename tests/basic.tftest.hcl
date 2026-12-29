@@ -1,4 +1,10 @@
 mock_provider "google" {
+  mock_resource "google_project_iam_custom_role" {
+    defaults = {
+      name = "projects/mock/roles/raySecurityGcs"
+    }
+  }
+
   mock_resource "google_service_account" {
     defaults = {
       name = "projects/example.com:acme-data/serviceAccounts/ray-security@acme-data.example.com.iam.gserviceaccount.com"
@@ -12,25 +18,78 @@ variables {
   trusted_identities = ["principal://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/ray.svc.id.goog/subject/ns/acme/sa/wiper"]
 }
 
-run "only_the_account_gets_the_read_roles_on_the_listed_projects" {
+run "only_the_account_gets_read_roles_on_the_listed_projects" {
   assert {
-    condition = toset([for grant in module.gcs_access[0].grants : join(" ", [grant.project, grant.role, grant.member])]) == toset([
-      for pair in setproduct(var.project_ids, [
-        "roles/iam.securityReviewer",
-        "roles/iam.viewer",
-        "roles/logging.privateLogViewer",
-        "roles/orgpolicy.policyViewer",
-        "roles/serviceusage.serviceUsageConsumer",
-        "roles/storage.bucketViewer",
-        "roles/storage.objectViewer",
-      ]) : "${pair[0]} ${pair[1]} serviceAccount:ray-security@acme-data.example.com.iam.gserviceaccount.com"
+    condition = toset([for grant in module.gcs[0].grants : join(" ", [grant.resource, grant.role, grant.member])]) == toset([
+      for pair in setproduct(var.project_ids, ["projects/mock/roles/raySecurityGcs", "roles/storage.bucketViewer", "roles/storage.objectViewer"]) :
+      "${pair[0]} ${pair[1]} serviceAccount:ray-security@acme-data.example.com.iam.gserviceaccount.com"
     ])
-    error_message = "the account, and no one else, must get the seven read roles on each listed project"
+    error_message = "the service account, and no one else, must get the three read roles on each listed project"
   }
 
   assert {
     condition     = output.service_account_email == "ray-security@acme-data.example.com.iam.gserviceaccount.com"
     error_message = "the email must be the one Google gave the account"
+  }
+}
+
+run "listed_buckets_are_the_only_ones_whose_files_open" {
+  variables {
+    gcs_bucket_names = ["acme-invoices", "acme.reports_2026"]
+  }
+
+  assert {
+    condition = toset([
+      for grant in module.gcs[0].grants : grant.resource if grant.role == "roles/storage.objectViewer"
+    ]) == toset(var.gcs_bucket_names)
+    error_message = "with gcs_bucket_names, files must open in those buckets and on no project"
+  }
+}
+
+run "bucket_urls_are_refused" {
+  command = plan
+
+  variables {
+    gcs_bucket_names = ["gs://acme-invoices"]
+  }
+
+  expect_failures = [var.gcs_bucket_names]
+}
+
+run "the_custom_role_only_reads" {
+  module {
+    source = "./modules/gcs"
+  }
+
+  variables {
+    member = "serviceAccount:ray-security@acme-data.iam.gserviceaccount.com"
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for role in google_project_iam_custom_role.this : [
+        for permission in role.permissions : can(regex("\\.(get|list|getIamPolicy)$", permission)) || permission == "serviceusage.services.use"
+      ]
+    ]))
+    error_message = "the custom role must hold read permissions only"
+  }
+}
+
+run "access_logs_switched_off" {
+  module {
+    source = "./modules/gcs"
+  }
+
+  variables {
+    member             = "serviceAccount:ray-security@acme-data.iam.gserviceaccount.com"
+    enable_access_logs = false
+  }
+
+  assert {
+    condition = length(google_project_service.logging) == 0 && alltrue([
+      for role in google_project_iam_custom_role.this : length([for permission in role.permissions : permission if startswith(permission, "logging.")]) == 0
+    ])
+    error_message = "enable_access_logs = false must open no log and turn on no logging API"
   }
 }
 
@@ -40,14 +99,14 @@ run "gcs_switched_off" {
   }
 
   assert {
-    condition     = length(module.gcs_access) == 0
+    condition     = length(module.gcs) == 0
     error_message = "enable_gcs = false must grant nothing"
   }
 }
 
 run "only_the_listed_identities_act_as_the_account" {
   module {
-    source = "./modules/reader-account"
+    source = "./modules/service-account"
   }
 
   assert {
@@ -60,7 +119,7 @@ run "a_whole_pool_is_refused" {
   command = plan
 
   module {
-    source = "./modules/reader-account"
+    source = "./modules/service-account"
   }
 
   variables {
@@ -83,14 +142,14 @@ run "project_numbers_are_refused" {
 
 run "the_account_project_gets_its_apis_and_keeps_them" {
   module {
-    source = "./modules/reader-account"
+    source = "./modules/service-account"
   }
 
   assert {
     condition = toset([for service in google_project_service.this : "${service.project} ${service.service}"]) == toset([
       for api in ["cloudidentity", "cloudresourcemanager", "iam", "iamcredentials", "orgpolicy", "storage"] : "${var.project_id} ${api}.googleapis.com"
     ])
-    error_message = "the project that holds the account needs the five APIs the account calls"
+    error_message = "the project that holds the account needs the APIs the account calls"
   }
 
   assert {
@@ -106,7 +165,7 @@ run "the_account_project_gets_its_apis_and_keeps_them" {
 
 run "every_listed_project_gets_logging_and_keeps_it" {
   module {
-    source = "./modules/gcs-access"
+    source = "./modules/gcs"
   }
 
   variables {

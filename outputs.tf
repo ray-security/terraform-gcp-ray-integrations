@@ -1,4 +1,4 @@
 output "service_account_email" {
-  description = "Email of the reader account. It goes on the Ray Security setup screen"
-  value       = module.reader_account.email
+  description = "Email of the service account. Enter it on the Ray Security setup screen"
+  value       = module.service_account.email
 }

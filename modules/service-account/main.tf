@@ -1,15 +1,3 @@
-locals {
-  # Google counts the reader account's calls in the project that holds the account
-  services = [
-    "cloudidentity.googleapis.com",
-    "cloudresourcemanager.googleapis.com",
-    "iam.googleapis.com",
-    "iamcredentials.googleapis.com",
-    "orgpolicy.googleapis.com",
-    "storage.googleapis.com",
-  ]
-}
-
 resource "google_project_service" "this" {
   for_each = toset(local.services)
 

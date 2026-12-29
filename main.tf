@@ -1,18 +1,19 @@
-locals {
-  project_id_pattern = "^([a-z0-9][a-z0-9.-]*\\.[a-z]{2,}:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$"
-}
-
-module "reader_account" {
-  source = "./modules/reader-account"
+module "service_account" {
+  source = "./modules/service-account"
 
   project_id         = var.project_id
   trusted_identities = var.trusted_identities
 }
 
-module "gcs_access" {
-  source = "./modules/gcs-access"
+module "gcs" {
+  source = "./modules/gcs"
   count  = var.enable_gcs ? 1 : 0
 
-  project_ids = var.project_ids
-  member      = module.reader_account.member
+  project_ids        = var.project_ids
+  bucket_names       = var.gcs_bucket_names
+  enable_access_logs = var.enable_access_logs
+  member             = module.service_account.member
+
+  # The APIs must be on before the custom roles are created
+  depends_on = [module.service_account]
 }
